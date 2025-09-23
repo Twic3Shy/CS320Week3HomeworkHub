@@ -1,0 +1,55 @@
+- name: Collect and display system information
+  hosts: cs320
+  gather_facts: yes
+  become: false
+
+  vars:
+    picked_ipv4: >-
+      {{ (ansible_facts.default_ipv4.address
+          if (ansible_facts.default_ipv4 is defined and
+              andible_facts.default_ipv4.address is defined)
+          else (ansible_facts.all_ipv4_addresses | default ([]) | first | default('N/A')))
+      }}
+
+  tasks:
+    - name: Get_Hostname
+      ansible.builtin.debug:
+        var: ansible_facts['hostname']
+
+    - name: IP_Address
+      ansible.builtin.debug:
+        var: picked_ipv4
+
+    - name: Linux_Family
+      ansible.builtin.debug:
+        var: ansible_facts['os_family']
+
+    - name: RAM
+      ansible.builtin.debug:
+        var: ansible_facts['memtotal_mb']
+
+    - name: vCPUs
+      ansible.builtin.debug:
+        var: ansible_facts['processor_vcpus']
+
+    - name: Disk_size
+      ansible.builtin.command: lsblk -b -dn -o SIZE,TYPE
+      register: lsblk_out
+      changed_when: false
+
+    - name: Calculate_bytes_GB
+      ansible.builtin.set_fact:
+        disk_total_bytes: >-
+          {{
+            lsblk_out.stdout_lines
+            | map('split')
+            | selectattr('1', 'equalto', 'disk')
+            | map('first')
+            | map('int')
+            | sum
+          }}
+        disk_total_gb: '{{ (disk_total_bytes | float / (1024**3)) | round(2) }}'
+
+    - name: Disk_Size
+      ansible.builtin.debug:
+        var: disk_total_gb
